@@ -1,0 +1,2052 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tool Tracking Admin Portal</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+  </head>
+  <body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+    <div class="relative overflow-hidden">
+      <div class="absolute top-[-10rem] left-1/2 -translate-x-1/2 h-[28rem] w-[28rem] rounded-full bg-cyan-500/20 blur-3xl pointer-events-none"></div>
+    </div>
+    <div class="relative z-10 flex flex-col min-h-screen">
+      <header class="border-b border-slate-800 bg-slate-900/70 backdrop-blur">
+        <div class="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-6">
+          <div>
+            <p class="text-sm font-semibold uppercase tracking-wide text-cyan-400">V2 Construction</p>
+            <h1 class="mt-1 text-3xl font-bold tracking-tight md:text-4xl">
+              Tool Tracking Admin Portal
+            </h1>
+          </div>
+          <div class="flex items-center gap-4">
+            <div id="last-updated" class="text-sm text-slate-400">
+              Last synced: <span class="font-medium text-slate-200">—</span>
+            </div>
+            <button
+              id="refresh-btn"
+              class="inline-flex items-center gap-2 rounded-lg border border-cyan-500/50 bg-cyan-500/10 px-4 py-2 text-sm font-medium text-cyan-100 transition hover:bg-cyan-500/20"
+            >
+              <span class="material-symbols-outlined text-base">refresh</span>
+              Refresh Data
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 bg-slate-950 pb-16">
+        <div class="mx-auto w-full max-w-7xl px-6 pt-8">
+          <nav class="flex flex-wrap gap-2 rounded-xl border border-slate-800 bg-slate-900/70 p-1 text-sm font-medium">
+            <button data-tab-target="#tab-dashboard" class="tab-trigger active">
+              Dashboard
+            </button>
+            <button data-tab-target="#tab-inventory" class="tab-trigger">
+              Live Inventory
+            </button>
+          <button data-tab-target="#tab-consumables" class="tab-trigger">
+            Consumables
+          </button>
+            <button data-tab-target="#tab-crews" class="tab-trigger">
+              Crew Roster
+            </button>
+            <button data-tab-target="#tab-logs" class="tab-trigger">
+              Event Log
+            </button>
+          </nav>
+
+          <section id="tab-dashboard" class="tab-panel mt-8 grid gap-6 lg:grid-cols-5">
+            <div class="lg:col-span-3 space-y-6">
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title">Tool Status Distribution</h2>
+                  <p class="card-subtitle">Overview of current deployment</p>
+                </div>
+                <div class="card-body h-[320px]">
+                  <canvas id="statusPieChart"></canvas>
+                  <div id="status-chart-loading" class="loading-state">Loading chart…</div>
+                  <div id="status-chart-error" class="error-state hidden">Unable to load chart</div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title">Days In Use</h2>
+                  <p class="card-subtitle">Track how long tools have been active</p>
+                </div>
+                <div class="card-body h-[320px]">
+                  <canvas id="daysBarChart"></canvas>
+                  <div id="days-chart-loading" class="loading-state">Loading chart…</div>
+                  <div id="days-chart-error" class="error-state hidden">Unable to load chart</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-2 space-y-6">
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title">Quick Stats</h2>
+                </div>
+                <div class="card-body space-y-4">
+                  <div class="stat-row">
+                    <span>Total Tools</span>
+                    <strong id="stat-total-tools">—</strong>
+                  </div>
+                  <div class="stat-row">
+                    <span>Out With Crews</span>
+                    <strong id="stat-out-with-crews">—</strong>
+                  </div>
+                  <div class="stat-row">
+                    <span>Available</span>
+                    <strong id="stat-available-tools">—</strong>
+                  </div>
+                  <div class="stat-row">
+                    <span>Consumables</span>
+                    <strong id="stat-consumables">—</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title">Alerts & Notices</h2>
+                </div>
+                <div id="alerts-container" class="card-body space-y-3 text-sm text-slate-300">
+                  <p class="text-slate-400">No alerts at this time.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="tab-inventory" class="tab-panel mt-8 hidden">
+            <div class="card">
+              <div class="card-header flex flex-col gap-4 md:flex-row md:items-start md:justify-between lg:items-center">
+                 <div>
+                   <h2 class="card-title">Live Inventory</h2>
+                   <p class="card-subtitle">
+                     Search and filter active tool pools, and jump between shareable equipment and assigned truck kits.
+                   </p>
+                 </div>
+                 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+                   <button id="clear-filters-btn" class="btn-subtle">Reset Filters</button>
+                   <button id="export-csv-btn" class="btn-outline">Export CSV</button>
+                   <button id="add-tool-btn" class="btn-primary">Add Tool</button>
+                 </div>
+               </div>
+
+              <div class="card-body space-y-6">
+                <div class="inventory-toggle-group">
+                  <button class="inventory-toggle active" data-inventory-view="shareable">Shareable Pool</button>
+                  <button class="inventory-toggle" data-inventory-view="on_truck">On-Truck Kits</button>
+                </div>
+
+                <div class="grid gap-4 md:grid-cols-4">
+                  <label class="field">
+                    <span>Search</span>
+                    <input id="inventory-search" type="search" placeholder="Search tools or holders" class="input" />
+                  </label>
+
+                  <label class="field">
+                    <span>Crew</span>
+                    <select id="filter-crew" class="input">
+                      <option value="">All crews</option>
+                    </select>
+                  </label>
+
+                  <label class="field">
+                    <span>Status</span>
+                    <select id="filter-status" class="input">
+                      <option value="">All statuses</option>
+                    </select>
+                  </label>
+
+                  <label class="field">
+                    <span>Condition</span>
+                    <select id="filter-condition" class="input">
+                      <option value="">All conditions</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="overflow-hidden rounded-xl border border-slate-800">
+                  <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-800">
+                      <thead class="bg-slate-900">
+                        <tr>
+                          <th scope="col">Tool</th>
+                          <th scope="col">Status</th>
+                          <th scope="col">Condition</th>
+                          <th scope="col">Current Holder</th>
+                      <th scope="col">Date Purchased</th>
+                      <th scope="col">Date Broke</th>
+                          <th scope="col">Days In Use</th>
+                          <th scope="col" class="text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody id="inventory-table-body" class="divide-y divide-slate-800 bg-slate-950"></tbody>
+                    </table>
+                  </div>
+                  <div id="inventory-empty" class="empty-state hidden">
+                    No tools match the current filters.
+                  </div>
+                  <div id="inventory-loading" class="loading-state">Loading inventory…</div>
+                  <div id="inventory-error" class="error-state hidden">Unable to load inventory data.</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="tab-consumables" class="tab-panel mt-8 hidden">
+            <div class="card">
+              <div class="card-header flex flex-col gap-4 md:flex-row md:items-start md:justify-between lg:items-center">
+                 <div>
+                   <h2 class="card-title">Consumable Stock</h2>
+                   <p class="card-subtitle">
+                     Monitor warehouse quantities, highlight low stock, and prep for restock runs.
+                   </p>
+                 </div>
+                 <div class="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+                   <button id="add-consumable-btn" class="btn-primary sm:order-2">Add Consumable</button>
+                   <label class="field w-full sm:order-1 sm:w-64">
+                     <span>Search</span>
+                     <input id="consumables-search" type="search" placeholder="Search consumables" class="input" />
+                   </label>
+                 </div>
+               </div>
+              <div class="card-body space-y-4">
+                <div class="overflow-hidden rounded-xl border border-slate-800">
+                  <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-800">
+                      <thead class="bg-slate-900">
+                        <tr>
+                          <th scope="col">Item</th>
+                          <th scope="col">Status</th>
+                          <th scope="col">On Hand</th>
+                          <th scope="col">Notes</th>
+                        </tr>
+                      </thead>
+                      <tbody id="consumables-table-body" class="divide-y divide-slate-800 bg-slate-950"></tbody>
+                    </table>
+                  </div>
+                  <div id="consumables-empty" class="empty-state hidden">
+                    No consumables match the current search.
+                  </div>
+                  <div id="consumables-loading" class="loading-state">Loading consumables…</div>
+                  <div id="consumables-error" class="error-state hidden">Unable to load consumable data.</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="tab-crews" class="tab-panel mt-8 hidden">
+             <div class="card">
+              <div class="card-header flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <h2 class="card-title">Crew Roster</h2>
+                  <p class="card-subtitle">Tap a crew to filter Live Inventory by holder or edit roster details.</p>
+                </div>
+                <div class="flex flex-wrap justify-end gap-2">
+                  <button id="add-crew-btn" class="btn-primary">Add Crew</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="crew-grid" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  <div id="crew-loading" class="loading-state col-span-full">Loading crews…</div>
+                  <div id="crew-error" class="error-state hidden col-span-full">Unable to load crew data.</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="tab-logs" class="tab-panel mt-8 hidden">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Event Log</h2>
+                <p class="card-subtitle">Most recent tool events and activity.</p>
+              </div>
+              <div class="card-body space-y-4">
+                <div id="logs-loading" class="loading-state">Loading logs…</div>
+                <div id="logs-error" class="error-state hidden">Unable to load log data.</div>
+                <ul id="log-list" class="space-y-3"></ul>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <div id="edit-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+      <div class="modal-overlay"></div>
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3 id="edit-modal-title">Edit Tool</h3>
+          <button id="modal-close-btn" class="btn-icon" aria-label="Close">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p class="text-sm text-slate-400">
+            Editing tools is coming soon. This modal will allow admins to update tool assignments and statuses.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button id="modal-cancel-btn" class="btn-subtle">Cancel</button>
+          <button class="btn-primary" disabled>Save Changes</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="create-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="create-modal-title">
+      <div class="modal-overlay"></div>
+      <div class="modal-content max-h-[90vh] overflow-hidden">
+        <div class="modal-header">
+          <div>
+            <p id="create-modal-kicker" class="text-xs uppercase tracking-wide text-cyan-300">New Inventory Entry</p>
+            <h3 id="create-modal-title" class="mt-1 text-lg font-semibold text-slate-100">Add Item</h3>
+          </div>
+          <button id="create-modal-close" class="btn-icon" aria-label="Close">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <form id="create-item-form" class="modal-body overflow-y-auto space-y-5">
+          <div id="create-form-description" class="text-sm text-slate-400">
+            Fill in the fields below to stage a demo submission.
+          </div>
+
+          <div class="grid gap-4 md:grid-cols-2" id="create-form-fields"></div>
+
+          <div class="space-y-3">
+            <label class="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              Photo Reference
+            </label>
+            <label class="upload-dropzone" for="create-photo-input">
+              <input id="create-photo-input" name="photo" type="file" accept="image/*" class="sr-only" />
+              <div class="upload-dropzone-icon">
+                <span class="material-symbols-outlined">cloud_upload</span>
+              </div>
+              <div class="upload-dropzone-text">
+                <p class="text-sm text-slate-200">Drag and drop or browse files</p>
+                <p class="text-xs text-slate-400">PNG, JPG up to 5MB</p>
+              </div>
+              <div id="create-photo-feedback" class="upload-dropzone-feedback text-xs text-cyan-300 hidden"></div>
+            </label>
+          </div>
+        </form>
+        <div class="modal-footer">
+          <button id="create-modal-cancel" type="button" class="btn-subtle">Cancel</button>
+          <button id="create-modal-submit" type="submit" form="create-item-form" class="btn-primary">
+            Stage Submission
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="edit-crew-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="edit-crew-title">
+      <div class="modal-overlay"></div>
+      <div class="modal-content max-h-[88vh] overflow-hidden">
+        <div class="modal-header">
+          <div>
+            <p class="text-xs uppercase tracking-wide text-violet-300">Crew Management</p>
+            <h3 id="edit-crew-title" class="mt-1 text-lg font-semibold text-slate-100">Edit Crew</h3>
+          </div>
+          <button id="edit-crew-close" class="btn-icon" aria-label="Close">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <form id="edit-crew-form" class="modal-body space-y-4 overflow-y-auto">
+          <label class="field">
+            <span>Crew Name *</span>
+            <input id="edit-crew-name" name="name" type="text" class="input" placeholder="Crew 4" required />
+          </label>
+
+          <label class="field">
+            <span>Foreman *</span>
+            <input id="edit-crew-foreman" name="foreman" type="text" class="input" placeholder="Jamie" required />
+          </label>
+
+          <label class="field">
+            <span>Members (comma separated)</span>
+            <textarea
+              id="edit-crew-members"
+              name="members"
+              rows="3"
+              class="input resize-none"
+              placeholder="Mark, Tyler, Evan"
+            ></textarea>
+          </label>
+
+          <div class="rounded-lg border border-[rgba(148,163,184,0.18)] bg-[rgba(8,16,33,0.92)] p-3 text-xs text-slate-400">
+            <p class="font-medium text-slate-200">Demo Only</p>
+            <p>This form stages a payload for display purposes. No changes are persisted.</p>
+          </div>
+        </form>
+        <div class="modal-footer">
+          <button id="edit-crew-cancel" type="button" class="btn-subtle">Cancel</button>
+          <button type="submit" form="edit-crew-form" class="btn-primary">Stage Update</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const endpoints = {
+        shareable: "https://michaelcarey.app.n8n.cloud/webhook/dashboard/shareable",
+        onTruck: "https://michaelcarey.app.n8n.cloud/webhook/dashboard/on-truck",
+        consumables: "https://michaelcarey.app.n8n.cloud/webhook/dashboard/consumables",
+        crews: "https://michaelcarey.app.n8n.cloud/webhook/dashboard/crews",
+        logs: "https://michaelcarey.app.n8n.cloud/webhook/dashboard/event_log",
+      };
+
+      const cache = {
+        allTools: null,
+        allConsumables: null,
+        allCrews: null,
+        allLogs: null,
+        timestamp: null,
+      };
+
+      const selectors = {
+        tabTriggers: () => document.querySelectorAll(".tab-trigger"),
+        tabPanels: () => document.querySelectorAll(".tab-panel"),
+        inventoryTableBody: () => document.getElementById("inventory-table-body"),
+        inventoryLoading: () => document.getElementById("inventory-loading"),
+        inventoryError: () => document.getElementById("inventory-error"),
+        inventoryEmpty: () => document.getElementById("inventory-empty"),
+        crewGrid: () => document.getElementById("crew-grid"),
+        crewLoading: () => document.getElementById("crew-loading"),
+        crewError: () => document.getElementById("crew-error"),
+        logList: () => document.getElementById("log-list"),
+        logsLoading: () => document.getElementById("logs-loading"),
+        logsError: () => document.getElementById("logs-error"),
+        statusChartLoading: () => document.getElementById("status-chart-loading"),
+        statusChartError: () => document.getElementById("status-chart-error"),
+        daysChartLoading: () => document.getElementById("days-chart-loading"),
+        daysChartError: () => document.getElementById("days-chart-error"),
+        statTotalTools: () => document.getElementById("stat-total-tools"),
+        statOutWithCrews: () => document.getElementById("stat-out-with-crews"),
+        statAvailableTools: () => document.getElementById("stat-available-tools"),
+        statConsumables: () => document.getElementById("stat-consumables"),
+        lastUpdated: () => document.querySelector("#last-updated span"),
+        alertsContainer: () => document.getElementById("alerts-container"),
+        searchInput: () => document.getElementById("inventory-search"),
+        crewFilter: () => document.getElementById("filter-crew"),
+        statusFilter: () => document.getElementById("filter-status"),
+        conditionFilter: () => document.getElementById("filter-condition"),
+        clearFiltersBtn: () => document.getElementById("clear-filters-btn"),
+        exportCsvBtn: () => document.getElementById("export-csv-btn"),
+        refreshBtn: () => document.getElementById("refresh-btn"),
+        addToolBtn: () => document.getElementById("add-tool-btn"),
+        addConsumableBtn: () => document.getElementById("add-consumable-btn"),
+        addCrewBtn: () => document.getElementById("add-crew-btn"),
+        inventoryToggleButtons: () => document.querySelectorAll(".inventory-toggle"),
+        consumablesTableBody: () => document.getElementById("consumables-table-body"),
+        consumablesLoading: () => document.getElementById("consumables-loading"),
+        consumablesError: () => document.getElementById("consumables-error"),
+        consumablesEmpty: () => document.getElementById("consumables-empty"),
+        consumablesSearch: () => document.getElementById("consumables-search"),
+        createModal: () => document.getElementById("create-modal"),
+        createModalClose: () => document.getElementById("create-modal-close"),
+        createModalCancel: () => document.getElementById("create-modal-cancel"),
+        createModalOverlay: () => document.querySelector("#create-modal .modal-overlay"),
+        createModalTitle: () => document.getElementById("create-modal-title"),
+        createModalKicker: () => document.getElementById("create-modal-kicker"),
+        createForm: () => document.getElementById("create-item-form"),
+        createFormFields: () => document.getElementById("create-form-fields"),
+        createFormDescription: () => document.getElementById("create-form-description"),
+        createPhotoInput: () => document.getElementById("create-photo-input"),
+        createPhotoFeedback: () => document.getElementById("create-photo-feedback"),
+        editCrewModal: () => document.getElementById("edit-crew-modal"),
+        editCrewOverlay: () => document.querySelector("#edit-crew-modal .modal-overlay"),
+        editCrewClose: () => document.getElementById("edit-crew-close"),
+        editCrewCancel: () => document.getElementById("edit-crew-cancel"),
+        editCrewForm: () => document.getElementById("edit-crew-form"),
+        editCrewTitle: () => document.getElementById("edit-crew-title"),
+        editCrewNameInput: () => document.getElementById("edit-crew-name"),
+        editCrewForemanInput: () => document.getElementById("edit-crew-foreman"),
+        editCrewMembersInput: () => document.getElementById("edit-crew-members"),
+        modal: () => document.getElementById("edit-modal"),
+        modalOverlay: () => document.querySelector("#edit-modal .modal-overlay"),
+        modalCloseBtn: () => document.getElementById("modal-close-btn"),
+        modalCancelBtn: () => document.getElementById("modal-cancel-btn"),
+      };
+
+      let charts = {
+        statusPie: null,
+        daysBar: null,
+      };
+
+      let currentInventoryView = "shareable";
+      let createModalState = {
+        type: null,
+      };
+      let editCrewState = {
+        crewId: null,
+      };
+
+      document.addEventListener("DOMContentLoaded", () => {
+        initializeTabs();
+        initializeFilters();
+        initializeModal();
+        initializeCreateFlows();
+        initializeCrewEditing();
+        selectors.refreshBtn().addEventListener("click", () => hydrate(true));
+        hydrate(false);
+      });
+
+      function initializeTabs() {
+        selectors.tabTriggers().forEach((trigger) => {
+          trigger.addEventListener("click", () => {
+            const target = trigger.getAttribute("data-tab-target");
+            if (!target) return;
+
+            selectors.tabTriggers().forEach((btn) => btn.classList.remove("active"));
+            selectors.tabPanels().forEach((panel) => panel.classList.add("hidden"));
+
+            trigger.classList.add("active");
+            const panel = document.querySelector(target);
+            if (panel) {
+              panel.classList.remove("hidden");
+              panel.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+          });
+        });
+      }
+
+      function initializeFilters() {
+        selectors.searchInput().addEventListener("input", debounce(updateInventoryTable, 200));
+        selectors.crewFilter().addEventListener("change", updateInventoryTable);
+        selectors.statusFilter().addEventListener("change", updateInventoryTable);
+        selectors.conditionFilter().addEventListener("change", updateInventoryTable);
+        selectors.clearFiltersBtn().addEventListener("click", () => {
+          selectors.searchInput().value = "";
+          selectors.crewFilter().value = "";
+          selectors.statusFilter().value = "";
+          selectors.conditionFilter().value = "";
+          document.querySelectorAll(".crew-card").forEach((card) => card.classList.remove("selected"));
+          updateInventoryTable();
+        });
+        selectors.exportCsvBtn().addEventListener("click", exportInventoryCsv);
+        selectors.inventoryToggleButtons().forEach((button) => {
+          button.addEventListener("click", () => {
+            const view = button.getAttribute("data-inventory-view");
+            if (view) {
+              setInventoryView(view);
+            }
+          });
+        });
+        selectors.consumablesSearch().addEventListener("input", debounce(renderConsumablesTable, 200));
+      }
+
+      function initializeModal() {
+        const closeModal = () => toggleModal(false);
+        selectors.modalCloseBtn().addEventListener("click", closeModal);
+        selectors.modalCancelBtn().addEventListener("click", closeModal);
+        selectors.modalOverlay().addEventListener("click", closeModal);
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            closeModal();
+          }
+        });
+      }
+
+      function initializeCreateFlows() {
+        const openForCurrentInventory = () => openCreateModal(currentInventoryView);
+        selectors.addToolBtn().addEventListener("click", openForCurrentInventory);
+        selectors.addConsumableBtn().addEventListener("click", () => openCreateModal("consumable"));
+        selectors.addCrewBtn().addEventListener("click", () => openCreateModal("crew"));
+
+        selectors.createModalClose().addEventListener("click", () => toggleCreateModal(false));
+        selectors.createModalCancel().addEventListener("click", () => toggleCreateModal(false));
+        selectors.createModalOverlay().addEventListener("click", () => toggleCreateModal(false));
+
+        selectors.createPhotoInput().addEventListener("change", handleCreatePhotoChange);
+
+        selectors.createForm().addEventListener("submit", (event) => {
+          event.preventDefault();
+          const formData = new FormData(event.currentTarget);
+          const previewPayload = Object.fromEntries(formData.entries());
+          console.info("Staged submission payload:", {
+            category: createModalState.type,
+            preview: previewPayload,
+          });
+          selectors.createPhotoFeedback().textContent = "Submission staged (demo only).";
+          selectors.createPhotoFeedback().classList.remove("hidden");
+          selectors.createPhotoFeedback().classList.add("text-emerald-300");
+          setTimeout(() => toggleCreateModal(false), 900);
+        });
+
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            toggleCreateModal(false);
+          }
+        });
+      }
+
+      function openCreateModal(type = "shareable") {
+        const schema = getCreateFormSchema(type);
+        createModalState.type = schema.category;
+        selectors.createModalTitle().textContent = schema.title;
+        selectors.createModalKicker().textContent = schema.kicker;
+        selectors.createFormDescription().textContent = schema.description;
+        renderCreateFormFields(schema);
+        selectors.createPhotoFeedback().classList.add("hidden");
+        selectors.createPhotoFeedback().textContent = "";
+
+        const hiddenCategoryInput = ensureHiddenInput(selectors.createForm(), "category");
+        hiddenCategoryInput.value = schema.category;
+
+        toggleCreateModal(true);
+        requestAnimationFrame(() => {
+          const firstInput = selectors.createForm().querySelector("input, select, textarea");
+          firstInput?.focus();
+        });
+      }
+
+      function toggleCreateModal(isOpen) {
+        const modal = selectors.createModal();
+        modal.classList.toggle("hidden", !isOpen);
+        document.body.classList.toggle("overflow-hidden", isOpen);
+        if (!isOpen) {
+          selectors.createForm().reset();
+          selectors.createPhotoInput().value = "";
+          selectors.createPhotoFeedback().classList.add("hidden");
+          selectors.createPhotoFeedback().textContent = "";
+        }
+      }
+
+      function handleCreatePhotoChange(event) {
+        const feedback = selectors.createPhotoFeedback();
+        const file = event.target.files?.[0];
+        if (file) {
+          feedback.textContent = `${file.name} (${formatBytes(file.size)}) ready for upload.`;
+          feedback.classList.remove("hidden");
+          feedback.classList.remove("text-emerald-300");
+          feedback.classList.add("text-cyan-300");
+        } else {
+          feedback.classList.add("hidden");
+          feedback.textContent = "";
+        }
+      }
+
+      function renderCreateFormFields(schema) {
+        const container = selectors.createFormFields();
+        const fieldsMarkup = schema.fields
+          .map((field) => {
+            if (field.type === "select") {
+              const options = field.options
+                .map(
+                  (option) =>
+                    `<option value="${option.value ?? option}" ${
+                      option.value === field.defaultValue || option === field.defaultValue ? "selected" : ""
+                    }>${option.label ?? option}</option>`
+                )
+                .join("");
+              return `
+                <label class="field">
+                  <span>${field.label}${field.required ? " *" : ""}</span>
+                  <select name="${field.name}" class="input" ${field.required ? "required" : ""}>
+                    ${options}
+                  </select>
+                </label>`;
+            }
+
+            if (field.type === "textarea") {
+              return `
+                <label class="field md:col-span-2">
+                  <span>${field.label}${field.required ? " *" : ""}</span>
+                  <textarea
+                    name="${field.name}"
+                    rows="${field.rows ?? 3}"
+                    class="input resize-none"
+                    placeholder="${field.placeholder ?? ""}"
+                    ${field.required ? "required" : ""}
+                  >${field.defaultValue ?? ""}</textarea>
+                </label>`;
+            }
+
+            const attributes = [
+              `type="${field.type}"`,
+              `name="${field.name}"`,
+              field.placeholder ? `placeholder="${field.placeholder}"` : "",
+              field.required ? "required" : "",
+              field.min != null ? `min="${field.min}"` : "",
+              field.max != null ? `max="${field.max}"` : "",
+              field.step != null ? `step="${field.step}"` : "",
+              field.defaultValue != null ? `value="${field.defaultValue}"` : "",
+            ]
+              .filter(Boolean)
+              .join(" ");
+
+            return `
+              <label class="field">
+                <span>${field.label}${field.required ? " *" : ""}</span>
+                <input class="input" ${attributes} />
+              </label>`;
+          })
+          .join("");
+
+        container.innerHTML = fieldsMarkup;
+      }
+
+      function getCreateFormSchema(type) {
+        const todayValue = formatForInputDate(new Date());
+        const crewNames = (cache.allCrews ?? []).map((crew) => crew.name);
+
+        const shareableSchema = {
+          category: "shareable",
+          title: "Add Shareable Tool",
+          kicker: "Shareable Equipment",
+          description: "Capture key identifiers to simulate adding a new shop-managed tool.",
+          fields: [
+            { name: "tool_name", label: "Tool Name", type: "text", placeholder: "Hydrostatic Test Pump", required: true },
+            { name: "tool_id", label: "Tool ID", type: "text", placeholder: "HP-04", required: true },
+            {
+              name: "status",
+              label: "Status",
+              type: "select",
+              required: true,
+              options: ["Available", "Checked Out", "Maintenance"],
+              defaultValue: "Available",
+            },
+            {
+              name: "condition",
+              label: "Condition",
+              type: "select",
+              required: true,
+              options: ["Good", "Needs Repair", "Damaged"],
+              defaultValue: "Good",
+            },
+            {
+              name: "current_holder",
+              label: "Current Holder",
+              type: "text",
+              placeholder: crewNames.length ? `e.g. ${crewNames[0]}` : "Crew 1 or Shop",
+            },
+            {
+              name: "date_purchased",
+              label: "Date Purchased",
+              type: "date",
+              required: true,
+              defaultValue: todayValue,
+            },
+            {
+              name: "date_broke",
+              label: "Date Broke",
+              type: "date",
+            },
+            {
+              name: "days_of_use",
+              label: "Days In Use",
+              type: "number",
+              min: 0,
+              defaultValue: 0,
+            },
+            {
+              name: "notes",
+              label: "Notes",
+              type: "textarea",
+              placeholder: "Any maintenance, calibration, or storage notes.",
+              rows: 3,
+            },
+          ],
+        };
+
+        const onTruckSchema = {
+          category: "on_truck",
+          title: "Add On-Truck Tool",
+          kicker: "Truck Inventory",
+          description: "Simulate staging a new truck kit item, including assignment and field usage details.",
+          fields: [
+            { name: "tool_name", label: "Tool Name", type: "text", placeholder: "Rigging Chain", required: true },
+            { name: "tool_id", label: "Tool ID", type: "text", placeholder: "RC-05", required: true },
+            {
+              name: "current_holder",
+              label: "Assigned Crew",
+              type: "select",
+              required: true,
+              options: crewNames.length ? crewNames : ["Crew 1", "Crew 2", "Crew 3"],
+              defaultValue: crewNames[0] ?? "Crew 1",
+            },
+            {
+              name: "status",
+              label: "Status",
+              type: "select",
+              required: true,
+              options: ["On Truck", "Maintenance", "Spare"],
+              defaultValue: "On Truck",
+            },
+            {
+              name: "condition",
+              label: "Condition",
+              type: "select",
+              options: ["Good", "Needs Repair", "Damaged"],
+              defaultValue: "Good",
+            },
+            {
+              name: "date_purchased",
+              label: "Date Purchased",
+              type: "date",
+              required: true,
+              defaultValue: todayValue,
+            },
+            {
+              name: "date_broke",
+              label: "Date Broke",
+              type: "date",
+            },
+            {
+              name: "days_of_use",
+              label: "Days In Use",
+              type: "number",
+              min: 0,
+              defaultValue: 0,
+            },
+            {
+              name: "notes",
+              label: "Notes",
+              type: "textarea",
+              placeholder: "Placement on truck, safety notes, or rotation cadence.",
+              rows: 3,
+            },
+          ],
+        };
+
+        const consumableSchema = {
+          category: "consumable",
+          title: "Add Consumable",
+          kicker: "Warehouse Stock",
+          description: "Stage a new consumable entry with restock thresholds and tracking metadata.",
+          fields: [
+            { name: "name", label: "Item Name", type: "text", placeholder: "Saw Blades", required: true },
+            { name: "tool_id", label: "Item ID", type: "text", placeholder: "SB-15", required: true },
+            {
+              name: "status",
+              label: "Status",
+              type: "select",
+              required: true,
+              options: ["In Stock", "Low Stock", "Out of Stock", "Ordered"],
+              defaultValue: "In Stock",
+            },
+            {
+              name: "quantity_on_hand",
+              label: "Quantity On Hand",
+              type: "number",
+              min: 0,
+              defaultValue: 50,
+            },
+            {
+              name: "reorder_point",
+              label: "Reorder Point",
+              type: "number",
+              min: 0,
+              defaultValue: 10,
+            },
+            {
+              name: "date_purchased",
+              label: "Date Purchased",
+              type: "date",
+              required: true,
+              defaultValue: todayValue,
+            },
+            {
+              name: "notes",
+              label: "Notes",
+              type: "textarea",
+              placeholder: "Vendor, unit size, or packaging details.",
+              rows: 3,
+            },
+          ],
+        };
+
+        const crewSchema = {
+          category: "crew",
+          title: "Add Crew",
+          kicker: "Crew Roster",
+          description: "Stage a new crew with foreman and member assignments to demonstrate roster intake.",
+          fields: [
+            { name: "crew_name", label: "Crew Name", type: "text", placeholder: "Crew 4", required: true },
+            { name: "login_id", label: "Login / Identifier", type: "text", placeholder: "crew4", required: true },
+            { name: "foreman_name", label: "Foreman", type: "text", placeholder: "Jamie", required: true },
+            {
+              name: "members",
+              label: "Members",
+              type: "textarea",
+              placeholder: "Mark, Tyler, Evan",
+              rows: 3,
+            },
+            {
+              name: "phone",
+              label: "Contact Number",
+              type: "tel",
+              placeholder: "555-0102",
+            },
+            {
+              name: "notes",
+              label: "Notes",
+              type: "textarea",
+              placeholder: "Shift details, certifications, or vehicles assigned.",
+              rows: 3,
+            },
+          ],
+        };
+
+        if (type === "on_truck") return onTruckSchema;
+        if (type === "consumable") return consumableSchema;
+        if (type === "crew") return crewSchema;
+        return shareableSchema;
+      }
+
+      function ensureHiddenInput(form, name) {
+        let input = form.querySelector(`input[name="${name}"]`);
+        if (!input) {
+          input = document.createElement("input");
+          input.type = "hidden";
+          input.name = name;
+          form.appendChild(input);
+        }
+        return input;
+      }
+
+      async function hydrate(forceRefresh = false) {
+        toggleInventoryLoading(true);
+        toggleCrewLoading(true);
+        toggleLogsLoading(true);
+        toggleConsumablesLoading(true);
+        toggleChartLoading("status", true);
+        toggleChartLoading("days", true);
+
+        if (forceRefresh) {
+          Object.keys(cache).forEach((key) => (cache[key] = null));
+        }
+
+        try {
+          const [tools, consumables, crews, logs] = await Promise.all([
+            fetchTools(),
+            fetchConsumables(),
+            fetchCrews(),
+            fetchLogs(),
+          ]);
+
+          const normalizedCrews = normalizeCrews(crews);
+          const crewLookup = buildCrewLookup(normalizedCrews);
+          const { tools: normalizedTools, crewToolCounts } = harmonizeToolsWithCrews(tools, crewLookup);
+          const decoratedCrews = attachToolCountsToCrews(normalizedCrews, crewToolCounts);
+          const normalizedLogs = normalizeLogs(logs, crewLookup);
+          const normalizedConsumables = normalizeConsumables(consumables);
+
+          cache.allTools = normalizedTools;
+          cache.allConsumables = normalizedConsumables;
+          cache.allCrews = decoratedCrews;
+          cache.allLogs = normalizedLogs;
+          cache.timestamp = new Date();
+
+          console.info("Fetched tools", normalizedTools);
+          console.info("Fetched consumables", normalizedConsumables);
+          console.info("Fetched crews", decoratedCrews);
+          console.info("Fetched logs", normalizedLogs);
+
+          updateStats();
+          setInventoryView(currentInventoryView);
+          renderCrewGrid(decoratedCrews);
+          renderLogs(normalizedLogs);
+          renderConsumablesTable();
+          renderCharts(normalizedTools);
+          selectors.lastUpdated().textContent = cache.timestamp.toLocaleString();
+        } catch (error) {
+          console.error("Dashboard hydrate error:", error);
+          selectors.inventoryError().classList.remove("hidden");
+          selectors.crewError().classList.remove("hidden");
+          selectors.logsError().classList.remove("hidden");
+          selectors.consumablesError().classList.remove("hidden");
+          toggleChartError("status", true);
+          toggleChartError("days", true);
+        } finally {
+          toggleInventoryLoading(false);
+          toggleCrewLoading(false);
+          toggleLogsLoading(false);
+          toggleConsumablesLoading(false);
+          toggleChartLoading("status", false);
+          toggleChartLoading("days", false);
+        }
+      }
+
+      function setInventoryView(view) {
+        currentInventoryView = view;
+        selectors.inventoryToggleButtons().forEach((button) => {
+          const btnView = button.getAttribute("data-inventory-view");
+          button.classList.toggle("active", btnView === view);
+        });
+        populateFilters(view);
+        updateInventoryTable();
+      }
+
+      function getToolsByCategory(view) {
+        const tools = cache.allTools ?? [];
+        if (!view) return tools;
+        return tools.filter((tool) => tool.category === view);
+      }
+
+      async function fetchTools() {
+        if (cache.allTools) return cache.allTools;
+        try {
+          const [shareable, onTruck] = await Promise.all([fetchJson(endpoints.shareable), fetchJson(endpoints.onTruck)]);
+          const normalizedShareable = normalizeTools(shareable, "shareable");
+          const normalizedOnTruck = normalizeTools(onTruck, "on_truck");
+          const normalized = [...normalizedShareable, ...normalizedOnTruck];
+          return normalized.sort((a, b) => a.tool_name.localeCompare(b.tool_name));
+        } catch (error) {
+          selectors.inventoryError().classList.remove("hidden");
+          throw error;
+        }
+      }
+
+      async function fetchConsumables() {
+        if (cache.allConsumables) return cache.allConsumables;
+        try {
+          const consumables = await fetchJson(endpoints.consumables);
+          return normalizeConsumables(consumables);
+        } catch (error) {
+          console.error("Consumables fetch error:", error);
+          return [];
+        }
+      }
+
+      async function fetchCrews() {
+        if (cache.allCrews) return cache.allCrews;
+        try {
+          const crews = await fetchJson(endpoints.crews);
+          return Array.isArray(crews)
+            ? crews
+            : Array.isArray(crews?.data)
+            ? crews.data
+            : [];
+        } catch (error) {
+          selectors.crewError().classList.remove("hidden");
+          throw error;
+        }
+      }
+
+      async function fetchLogs() {
+        if (cache.allLogs) return cache.allLogs;
+        try {
+          const logs = await fetchJson(endpoints.logs);
+          if (!logs || (Array.isArray(logs) && logs.length === 0)) {
+            console.info("Logs endpoint empty, using placeholder data");
+            return mockLogs();
+          }
+          return Array.isArray(logs) ? logs : Array.isArray(logs?.data) ? logs.data : mockLogs();
+        } catch (error) {
+          console.warn("Logs endpoint unavailable, using placeholder logs");
+          return mockLogs();
+        }
+      }
+
+      async function fetchJson(url) {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) {
+            throw new Error(`Fetch failed: ${response.status} ${response.statusText}`);
+          }
+          const data = await response.json();
+          const normalized = normalizeApiPayload(data);
+          return normalized;
+        } catch (error) {
+          console.error(`Fetch error for ${url}:`, error);
+          throw error;
+        }
+      }
+
+      function normalizeTools(rawTools, category = "shareable") {
+        if (!Array.isArray(rawTools)) return [];
+        return rawTools.map((item, index) => {
+          const toolId = item.tool_id ?? item.id ?? item.uuid ?? `unknown-${index}`;
+          const holderRawCandidate = item.current_holder ?? item.assigned_to ?? item.holder ?? "";
+          const holderRaw = typeof holderRawCandidate === "string" ? holderRawCandidate.trim() : String(holderRawCandidate ?? "").trim();
+          const baseStatus = typeof item.status === "string" ? toTitle(item.status) : "";
+          const conditionSource = item.condition ?? item.state ?? item.health ?? baseStatus ?? "Unspecified";
+          const typeSource = item.type ?? item.category ?? item.source ?? item.table ?? "";
+          return {
+            tool_id: toolId,
+            tool_name: item.tool_name ?? item.name ?? item.tool ?? `Tool ${index + 1}`,
+            status: baseStatus || "Unknown",
+            status_raw: item.status ?? "",
+            condition: toTitle(conditionSource || "Unspecified"),
+            current_holder: holderRaw || "Unassigned",
+            current_holder_raw: holderRaw,
+            days_of_use: Number.isFinite(Number(item.days_of_use)) ? Number(item.days_of_use) : Number(item.days_in_use ?? 0) || 0,
+            source: item.source ?? item.table ?? "",
+            type: toTitle(typeSource || category),
+            category,
+            date_purchased: normalizeDateString(item.date_purchased ?? item.purchased_at ?? item.purchase_date),
+            date_broke: normalizeDateString(item.date_broke ?? item.break_date ?? item.damaged_at),
+            raw: item,
+          };
+        });
+      }
+
+      function normalizeConsumables(rawConsumables) {
+        if (!Array.isArray(rawConsumables)) return [];
+        return rawConsumables.map((item, index) => {
+          const toolId = item.tool_id ?? item.id ?? `consumable-${index + 1}`;
+          const name = item.name ?? item.item_name ?? `Consumable ${index + 1}`;
+          const quantity = Number(item.quantity_on_hand ?? item.quantity ?? item.qty ?? 0);
+          const reorderPoint = Number.isFinite(Number(item.reorder_point))
+            ? Number(item.reorder_point)
+            : Number.isFinite(Number(item.min_qty))
+            ? Number(item.min_qty)
+            : 25;
+          const lowStock = Number.isFinite(quantity) ? quantity <= reorderPoint : false;
+          const baseStatus = item.status ? toTitle(item.status) : "In Stock";
+          const status = lowStock && baseStatus === "In Stock" ? "Low Stock" : baseStatus;
+          const notes = item.notes ?? item.description ?? "";
+          const searchTokens = [name, toolId, status, notes]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+
+          return {
+            tool_id: toolId,
+            name,
+            status,
+            quantity_on_hand: Number.isFinite(quantity) ? quantity : 0,
+            reorder_point: reorderPoint,
+            low_stock: Boolean(lowStock),
+            notes,
+            search_haystack: searchTokens,
+            raw: item,
+          };
+        });
+      }
+
+      function toTitle(value) {
+        if (typeof value !== "string") return value;
+        return value
+          .split(/[\s_-]+/)
+          .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+          .join(" ");
+      }
+
+      function normalizeCrews(rawCrews) {
+        if (!Array.isArray(rawCrews)) return [];
+        return rawCrews.map((crew, index) => {
+          const loginId = crew.login_id ?? crew.id ?? crew.slug ?? `crew-${index + 1}`;
+          const trimmedId = String(loginId ?? `crew-${index + 1}`).trim() || `crew-${index + 1}`;
+          const derivedName =
+            crew.name ??
+            crew.crew_name ??
+            toTitle(trimmedId.replace(/(\d+)/g, " $1").replace(/\s+/g, " ").trim());
+          const normalizedName = derivedName ? toTitle(derivedName.trim()) : `Crew ${index + 1}`;
+          const members = normalizeCrewMembers(crew.crew_members ?? crew.members ?? crew.member_list);
+          const foreman = crew.foreman_name ?? crew.foreman ?? crew.supervisor ?? crew.lead ?? "";
+          const idLower = trimmedId.toLowerCase();
+          return {
+            id: trimmedId,
+            id_lower: idLower,
+            slug: normalizeKey(trimmedId),
+            name: normalizedName,
+            name_lower: normalizedName.toLowerCase(),
+            foreman: foreman ? toTitle(foreman) : "Unknown",
+            members,
+            phone: crew.phone ?? crew.contact ?? "",
+            raw: crew,
+            tools_out_count: 0,
+          };
+        });
+      }
+
+      function normalizeCrewMembers(value) {
+        if (!value) return [];
+        if (Array.isArray(value)) {
+          return value.map((member) => toTitle(String(member).trim())).filter(Boolean);
+        }
+        if (typeof value === "string") {
+          return value
+            .split(/,|\n/)
+            .map((member) => toTitle(member.trim()))
+            .filter(Boolean);
+        }
+        return [];
+      }
+
+      function buildCrewLookup(crews) {
+        const byKey = new Map();
+        crews.forEach((crew) => {
+          const possibleKeys = new Set([
+            crew.id_lower,
+            crew.slug,
+            crew.name_lower,
+            crew.raw?.login_id ? String(crew.raw.login_id).trim().toLowerCase() : "",
+            crew.raw?.login_id ? normalizeKey(crew.raw.login_id) : "",
+          ]);
+          possibleKeys.forEach((key) => {
+            const cleanedKey = key?.toLowerCase();
+            if (!cleanedKey) return;
+            byKey.set(cleanedKey, crew);
+          });
+        });
+        return { byKey };
+      }
+
+      function harmonizeToolsWithCrews(tools, crewLookup) {
+        if (!Array.isArray(tools)) {
+          return { tools: [], crewToolCounts: {} };
+        }
+        const crewToolCounts = {};
+        const enriched = tools.map((tool) => {
+          const holderAttributes = determineHolderAttributes(tool, crewLookup);
+          const statusLabel = deriveStatusLabel(tool.status, tool.type, holderAttributes.kind);
+          const conditionLabel = tool.condition || "Unspecified";
+          const searchTokens = [
+            tool.tool_name,
+            tool.tool_id,
+            holderAttributes.display,
+            tool.current_holder_raw,
+            statusLabel,
+            conditionLabel,
+            tool.date_purchased,
+            tool.date_broke,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+
+          if (holderAttributes.kind === "crew" && holderAttributes.idKey) {
+            crewToolCounts[holderAttributes.idKey] = (crewToolCounts[holderAttributes.idKey] || 0) + 1;
+          }
+
+          return {
+            ...tool,
+            status: statusLabel,
+            condition: conditionLabel,
+            current_holder: holderAttributes.display,
+            holder_kind: holderAttributes.kind,
+            holder_id: holderAttributes.idKey,
+            holder_key: holderAttributes.lookupKey,
+            search_haystack: searchTokens,
+          };
+        });
+
+        return { tools: enriched, crewToolCounts };
+      }
+
+      function determineHolderAttributes(tool, crewLookup) {
+        const holderRaw = tool.current_holder_raw ?? tool.current_holder ?? "";
+        const normalizedHolder = String(holderRaw ?? "").trim();
+        if (!normalizedHolder) {
+          return {
+            kind: "unassigned",
+            display: "Unassigned",
+            idKey: "",
+            lookupKey: "",
+          };
+        }
+
+        const lower = normalizedHolder.toLowerCase();
+        const lookupKey = normalizeKey(normalizedHolder);
+        const crewMatch =
+          crewLookup?.byKey?.get(lower) ??
+          crewLookup?.byKey?.get(lookupKey) ??
+          crewLookup?.byKey?.get(lower.replace(/\s+/g, ""));
+
+        if (crewMatch) {
+          return {
+            kind: "crew",
+            display: crewMatch.name,
+            idKey: crewMatch.id_lower,
+            lookupKey: crewMatch.slug,
+          };
+        }
+
+        if (isWarehouseHolder(lower)) {
+          return {
+            kind: "warehouse",
+            display: "Shop",
+            idKey: "shop",
+            lookupKey: "shop",
+          };
+        }
+
+        return {
+          kind: "other",
+          display: toTitle(normalizedHolder),
+          idKey: lookupKey || lower,
+          lookupKey: lookupKey || lower,
+        };
+      }
+
+      function attachToolCountsToCrews(crews, crewToolCounts) {
+        if (!Array.isArray(crews)) return [];
+        return crews.map((crew) => {
+          const count =
+            crewToolCounts?.[crew.id_lower] ??
+            crewToolCounts?.[crew.slug] ??
+            crewToolCounts?.[crew.name_lower] ??
+            0;
+          return {
+            ...crew,
+            tools_out_count: count,
+          };
+        });
+      }
+
+      function normalizeLogs(rawLogs, crewLookup) {
+        if (!Array.isArray(rawLogs)) return [];
+        return rawLogs
+          .map((log, index) => {
+            const timestampRaw = log.timestamp ?? log.created_at ?? log.createdAt ?? null;
+            const timestampDate = new Date(timestampRaw ?? Date.now());
+            const validTimestamp = Number.isNaN(timestampDate.getTime()) ? new Date() : timestampDate;
+            const toolName = log.tool_name ?? log.tool ?? log.item ?? `Log ${index + 1}`;
+            const crewInfo = resolveCrewDisplay(
+              crewLookup,
+              log.crew_login_id ?? log.crew ?? log.crew_id ?? log.crew_name
+            );
+            const actionRaw = log.action_type ?? log.action ?? log.event ?? "";
+            const actionDisplay = actionRaw ? toTitle(actionRaw) : "Updated";
+            return {
+              ...log,
+              timestamp: validTimestamp.toISOString(),
+              timestamp_display: formatDate(validTimestamp),
+              tool_display: toTitle(toolName),
+              crew_display: crewInfo.display,
+              crew_id: crewInfo.idKey,
+              action_display: actionDisplay,
+            };
+          })
+          .sort((a, b) => {
+            const aTime = new Date(a.timestamp).getTime();
+            const bTime = new Date(b.timestamp).getTime();
+            return bTime - aTime;
+          });
+      }
+
+      function resolveCrewDisplay(crewLookup, value) {
+        const rawValue = String(value ?? "").trim();
+        if (!rawValue) {
+          return { display: "Unassigned", idKey: "" };
+        }
+        const lower = rawValue.toLowerCase();
+        const lookupKey = normalizeKey(rawValue);
+        const crewMatch =
+          crewLookup?.byKey?.get(lower) ??
+          crewLookup?.byKey?.get(lookupKey) ??
+          crewLookup?.byKey?.get(lower.replace(/\s+/g, ""));
+
+        if (crewMatch) {
+          return { display: crewMatch.name, idKey: crewMatch.id_lower };
+        }
+
+        if (isWarehouseHolder(lower)) {
+          return { display: "Shop", idKey: "shop" };
+        }
+
+        return { display: toTitle(rawValue), idKey: lookupKey || lower };
+      }
+
+      function deriveStatusLabel(baseStatus, type, holderKind) {
+        const statusValue = String(baseStatus ?? "").trim();
+        const statusLower = statusValue.toLowerCase();
+        const typeLower = String(type ?? "").toLowerCase();
+
+        if (typeLower.includes("truck")) return "On Truck";
+        if (statusValue && !["good", "unknown"].includes(statusLower)) {
+          return toTitle(statusValue);
+        }
+
+        if (holderKind === "crew") return "Checked Out";
+        if (holderKind === "warehouse") return "Available";
+        if (holderKind === "other") return statusValue ? toTitle(statusValue) : "In Use";
+        if (holderKind === "unassigned") return "Unassigned";
+
+        return statusValue ? toTitle(statusValue) : "Unknown";
+      }
+
+      function normalizeKey(value) {
+        return String(value ?? "")
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "");
+      }
+
+      function isWarehouseHolder(value) {
+        return /shop|warehouse|inventory|yard|storage/.test(value ?? "");
+      }
+
+      function normalizeDateString(value) {
+        if (value == null || value === "") return null;
+        if (value instanceof Date && !Number.isNaN(value.getTime())) {
+          return value.toISOString();
+        }
+        if (typeof value === "number") {
+          const dateFromNumber = new Date(value);
+          if (!Number.isNaN(dateFromNumber.getTime())) {
+            return dateFromNumber.toISOString();
+          }
+        }
+        if (typeof value === "string") {
+          const trimmed = value.trim();
+          if (!trimmed) return null;
+          const dateFromString = new Date(trimmed);
+          if (!Number.isNaN(dateFromString.getTime())) {
+            return dateFromString.toISOString();
+          }
+          return trimmed;
+        }
+        return null;
+      }
+
+      function normalizeApiPayload(payload) {
+        if (payload == null) return [];
+        if (Array.isArray(payload)) return payload;
+
+        if (Array.isArray(payload?.data)) return payload.data;
+        if (Array.isArray(payload?.records)) return payload.records;
+        if (Array.isArray(payload?.items)) return payload.items;
+
+        if (typeof payload === "object") {
+          const keys = Object.keys(payload);
+          const areNumericKeys = keys.every((key) => !Number.isNaN(Number(key)));
+          if (areNumericKeys) {
+            return keys
+              .sort((a, b) => Number(a) - Number(b))
+              .map((key) => payload[key]);
+          }
+
+          return [payload];
+        }
+
+        return [];
+      }
+
+      function updateStats() {
+        const tools = cache.allTools ?? [];
+        const consumables = cache.allConsumables ?? [];
+        const statusCounts = countBy(tools, "status");
+        selectors.statTotalTools().textContent = tools.length;
+        const outWithCrews = tools.filter((tool) => tool.holder_kind === "crew").length;
+        selectors.statOutWithCrews().textContent = outWithCrews;
+        const availableInShop = tools.filter((tool) => tool.holder_kind === "warehouse").length;
+        selectors.statAvailableTools().textContent = availableInShop;
+        selectors.statConsumables().textContent = consumables.length;
+
+        const alerts = tools.filter((tool) => tool.condition && /damage|poor|repair/i.test(tool.condition));
+        const alertsContainer = selectors.alertsContainer();
+        if (!alerts.length) {
+          alertsContainer.innerHTML = '<p class="text-slate-400">No alerts at this time.</p>';
+          return;
+        }
+        alertsContainer.innerHTML = alerts
+           .slice(0, 5)
+           .map(
+             (tool) =>
+               `<div class="alert-card">
+                 <p class="alert-title">${tool.tool_name}</p>
+                 <p class="alert-body">Condition: ${tool.condition}</p>
+                 <p class="alert-meta">Holder: ${tool.current_holder}</p>
+               </div>`
+           )
+           .join("");
+      }
+
+      function populateFilters(view = currentInventoryView) {
+        const tools = getToolsByCategory(view);
+        const crewSelect = selectors.crewFilter();
+        const statusSelect = selectors.statusFilter();
+        const conditionSelect = selectors.conditionFilter();
+
+        const crewDefaultLabel = view === "on_truck" ? "All crews" : "All holders";
+
+        populateSelect(crewSelect, uniqueValues(tools.map((t) => t.current_holder)).filter(Boolean), crewDefaultLabel);
+        populateSelect(statusSelect, uniqueValues(tools.map((t) => t.status)).filter(Boolean), "All statuses");
+        populateSelect(conditionSelect, uniqueValues(tools.map((t) => t.condition)).filter(Boolean), "All conditions");
+      }
+
+      function populateSelect(selectElement, values, defaultLabel) {
+        const current = selectElement.value;
+        const options = [`<option value="">${defaultLabel}</option>`];
+        values.sort((a, b) => a.localeCompare(b)).forEach((value) => {
+          options.push(`<option value="${value}">${value}</option>`);
+        });
+        selectElement.innerHTML = options.join("");
+        selectElement.value = values.includes(current) ? current : "";
+      }
+
+      function uniqueValues(values) {
+        return Array.from(new Set(values.filter((value) => value && value !== "Unassigned")));
+      }
+
+      function getFilteredInventoryTools() {
+        const tools = getToolsByCategory(currentInventoryView);
+        const searchTerm = selectors.searchInput().value.trim().toLowerCase();
+        const crewFilter = selectors.crewFilter().value;
+        const statusFilter = selectors.statusFilter().value;
+        const conditionFilter = selectors.conditionFilter().value;
+
+        return tools.filter((tool) => {
+          const haystack = tool.search_haystack ?? "";
+          const matchesSearch = !searchTerm || haystack.includes(searchTerm);
+          const matchesCrew = !crewFilter || tool.current_holder === crewFilter;
+          const matchesStatus = !statusFilter || tool.status === statusFilter;
+          const matchesCondition = !conditionFilter || tool.condition === conditionFilter;
+          return matchesSearch && matchesCrew && matchesStatus && matchesCondition;
+        });
+      }
+
+      function renderInventoryTable() {
+        const tbody = selectors.inventoryTableBody();
+        const loading = selectors.inventoryLoading();
+        const error = selectors.inventoryError();
+        const empty = selectors.inventoryEmpty();
+        loading.classList.add("hidden");
+        error.classList.add("hidden");
+
+        const filtered = getFilteredInventoryTools();
+
+        empty.classList.toggle("hidden", filtered.length > 0);
+
+        tbody.innerHTML = filtered
+          .map(
+            (tool) => `
+              <tr>
+                <td data-label="Tool">
+                  <div class="font-medium">${tool.tool_name}</div>
+                  <div class="text-xs text-slate-400">ID: ${tool.tool_id}</div>
+                </td>
+                <td data-label="Status">
+                  <span class="badge badge-status-${slugify(tool.status)}">${tool.status}</span>
+                </td>
+                <td data-label="Condition">
+                  <span class="badge badge-condition-${slugify(tool.condition)}">${tool.condition}</span>
+                </td>
+                <td data-label="Current Holder">
+                  <div>${tool.current_holder}</div>
+                </td>
+                <td data-label="Date Purchased">
+                  <div>${formatDisplayDate(tool.date_purchased)}</div>
+                </td>
+                <td data-label="Date Broke">
+                  <div>${formatDisplayDate(tool.date_broke)}</div>
+                </td>
+                <td data-label="Days In Use">
+                  <div class="${tool.days_of_use > 30 ? "text-amber-400 font-semibold" : ""}">
+                    ${Number.isFinite(tool.days_of_use) ? tool.days_of_use : "—"}
+                  </div>
+                </td>
+                <td data-label="Actions" class="text-right">
+                  <button class="btn-icon" data-tool-id="${tool.tool_id}" data-action="edit">
+                    <span class="material-symbols-outlined">edit</span>
+                  </button>
+                </td>
+              </tr>`
+          )
+          .join("");
+
+        tbody.querySelectorAll('button[data-action="edit"]').forEach((button) => {
+          button.addEventListener("click", () => toggleModal(true));
+        });
+      }
+
+      function renderConsumablesTable() {
+        const tbody = selectors.consumablesTableBody();
+        if (!tbody) return;
+
+        const loading = selectors.consumablesLoading();
+        const error = selectors.consumablesError();
+        const empty = selectors.consumablesEmpty();
+
+        loading?.classList.add("hidden");
+        error?.classList.add("hidden");
+
+        const searchTerm = selectors.consumablesSearch()?.value.trim().toLowerCase() ?? "";
+        const consumables = cache.allConsumables ?? [];
+
+        const filtered = consumables.filter((item) => {
+          const haystack = item.search_haystack ?? "";
+          return !searchTerm || haystack.includes(searchTerm);
+        });
+
+        empty?.classList.toggle("hidden", filtered.length > 0);
+
+        tbody.innerHTML = filtered
+          .map(
+            (item) => `
+              <tr class="${item.low_stock ? "is-low-stock" : ""}">
+                <td data-label="Item">
+                  <div class="font-medium">${item.name}</div>
+                  <div class="text-xs text-slate-400">ID: ${item.tool_id}</div>
+                </td>
+                <td data-label="Status">
+                  <span class="badge badge-status-${slugify(item.status)}">${item.status}</span>
+                </td>
+                <td data-label="On Hand">
+                  <div class="${item.low_stock ? "text-amber-400 font-semibold" : ""}">
+                    ${Number.isFinite(item.quantity_on_hand) ? item.quantity_on_hand : "—"}
+                  </div>
+                </td>
+                <td data-label="Notes">
+                  ${item.low_stock ? "Restock recommended" : item.notes || "—"}
+                </td>
+              </tr>`
+          )
+          .join("");
+      }
+
+      function slugify(value) {
+        return String(value ?? "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "");
+      }
+
+      function renderCrewGrid(crews) {
+        const grid = selectors.crewGrid();
+        const loading = selectors.crewLoading();
+        const error = selectors.crewError();
+        loading?.classList.add("hidden");
+        error?.classList.add("hidden");
+
+        if (!Array.isArray(crews) || !crews.length) {
+          grid.innerHTML = '<p class="empty-state">No crews available.</p>';
+          return;
+        }
+
+        grid.innerHTML = crews
+          .map((crew) => {
+            const crewName = crew.name ?? "Untitled Crew";
+            const foreman = crew.foreman ?? "Unknown";
+            const members = Array.isArray(crew.members) ? crew.members : [];
+            const toolsOutCount = crew.tools_out_count ?? 0;
+            return `
+                  <article class="crew-card" data-crew-id="${crew.id}" data-crew-display="${crewName}">
+                <header class="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-lg font-semibold text-slate-100">${crewName}</h3>
+                    <p class="text-xs text-slate-400">Foreman: ${foreman}</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="badge badge-subtle">${toolsOutCount} ${toolsOutCount === 1 ? "tool" : "tools"} out</span>
+                    <button class="btn-icon crew-edit-btn" data-crew-id="${crew.id}" aria-label="Edit crew ${crewName}">
+                      <span class="material-symbols-outlined">edit</span>
+                    </button>
+                  </div>
+                </header>
+                <div class="mt-3 text-xs text-slate-400">
+                  <p class="font-medium uppercase tracking-wide text-slate-500">Members</p>
+                  <p>${members.length ? members.join(", ") : "—"}</p>
+                </div>
+              </article>
+            `;
+          })
+          .join("");
+
+        const currentFilter = selectors.crewFilter().value;
+
+        grid.querySelectorAll(".crew-card").forEach((card) => {
+          const crewDisplay = card.dataset.crewDisplay;
+          card.classList.toggle("selected", crewDisplay === currentFilter);
+          const editBtn = card.querySelector(".crew-edit-btn");
+          if (editBtn) {
+            editBtn.addEventListener("click", (event) => {
+              event.stopPropagation();
+              const crewId = editBtn.getAttribute("data-crew-id");
+              openEditCrewModal(crewId);
+            });
+          }
+          card.addEventListener("click", (event) => {
+            if (event.target.closest(".crew-edit-btn")) {
+              return;
+            }
+            switchTab("#tab-inventory");
+            setInventoryView("on_truck");
+            selectors.crewFilter().value = crewDisplay;
+            selectors.searchInput().value = "";
+            updateInventoryTable();
+            grid.querySelectorAll(".crew-card").forEach((node) => node.classList.remove("selected"));
+            card.classList.add("selected");
+          });
+        });
+      }
+
+      function switchTab(targetSelector) {
+        const trigger = Array.from(selectors.tabTriggers()).find((btn) => btn.getAttribute("data-tab-target") === targetSelector);
+        if (trigger) {
+          trigger.click();
+        }
+      }
+
+      function renderLogs(logs) {
+        const list = selectors.logList();
+        const loading = selectors.logsLoading();
+        const error = selectors.logsError();
+        loading.classList.add("hidden");
+        error.classList.add("hidden");
+
+        if (!Array.isArray(logs) || !logs.length) {
+          list.innerHTML = '<li class="empty-state">No log activity yet.</li>';
+          return;
+        }
+
+        list.innerHTML = logs
+          .map((log) => {
+            const timestamp = log.timestamp_display ?? formatDate(log.timestamp ?? Date.now());
+            const tool = log.tool_display ?? log.tool_name ?? "Unknown Tool";
+            const crew = log.crew_display ?? "Unassigned";
+            const action = log.action_display ?? "Updated";
+            return `
+              <li class="log-item">
+                <div class="log-timestamp">${timestamp}</div>
+                <div class="log-body">
+                  <p class="log-title">${tool}</p>
+                  <p class="log-meta">${action} • ${crew}</p>
+                </div>
+              </li>
+            `;
+          })
+          .join("");
+      }
+
+      function renderCharts(tools) {
+        if (!Array.isArray(tools)) return;
+        renderStatusPieChart(tools);
+        renderDaysBarChart(tools);
+      }
+
+      function renderStatusPieChart(tools) {
+        const ctx = document.getElementById("statusPieChart");
+        if (!ctx) return;
+
+        const data = countBy(tools, "status");
+        const labels = Object.keys(data);
+        const values = Object.values(data);
+
+        destroyChart("statusPie");
+
+        toggleChartError("status", false);
+        toggleChartLoading("status", false);
+
+        if (!labels.length) {
+          const errorEl = selectors.statusChartError();
+          if (errorEl) {
+            errorEl.textContent = "No status data available.";
+          }
+          toggleChartError("status", true);
+          return;
+        }
+
+        charts.statusPie = new Chart(ctx, {
+          type: "pie",
+          data: {
+            labels,
+            datasets: [
+              {
+                data: values,
+                backgroundColor: generatePalette(labels.length),
+                borderWidth: 0,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            plugins: {
+              legend: {
+                display: true,
+                position: "bottom",
+                labels: { color: "#1f2933" },
+              },
+            },
+          },
+        });
+      }
+
+      function renderDaysBarChart(tools) {
+        const ctx = document.getElementById("daysBarChart");
+        if (!ctx) return;
+
+        const sorted = [...tools]
+          .filter((tool) => Number.isFinite(tool.days_of_use))
+          .sort((a, b) => b.days_of_use - a.days_of_use)
+          .slice(0, 12);
+
+        destroyChart("daysBar");
+        toggleChartError("days", false);
+        toggleChartLoading("days", false);
+
+        if (!sorted.length) {
+          const errorEl = selectors.daysChartError();
+          if (errorEl) {
+            errorEl.textContent = "No runtime data available.";
+          }
+          toggleChartError("days", true);
+          return;
+        }
+
+        charts.daysBar = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: sorted.map((tool) => tool.tool_name),
+            datasets: [
+              {
+                label: "Days In Use",
+                data: sorted.map((tool) => tool.days_of_use),
+                backgroundColor: "rgba(37, 99, 235, 0.65)",
+                borderRadius: 6,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            scales: {
+              x: {
+                ticks: { color: "#334155" },
+                grid: { display: false },
+              },
+              y: {
+                ticks: { color: "#334155" },
+                grid: { color: "rgba(15, 23, 42, 0.08)" },
+              },
+            },
+            plugins: {
+              legend: { display: false },
+            },
+          },
+        });
+      }
+
+      function destroyChart(key) {
+        if (charts[key]) {
+          charts[key].destroy();
+          charts[key] = null;
+        }
+      }
+
+      function generatePalette(count) {
+        const palette = [
+          "#06b6d4",
+          "#38bdf8",
+          "#6366f1",
+          "#ec4899",
+          "#f59e0b",
+          "#34d399",
+          "#f97316",
+          "#a855f7",
+        ];
+        if (count <= palette.length) return palette.slice(0, count);
+        const colors = [];
+        for (let i = 0; i < count; i++) {
+          const hue = Math.floor((360 / count) * i);
+          colors.push(`hsl(${hue}, 80%, 60%)`);
+        }
+        return colors;
+      }
+
+      function countBy(data, key) {
+        return data.reduce((acc, item) => {
+          const value = item[key] ?? "Unknown";
+          acc[value] = (acc[value] || 0) + 1;
+          return acc;
+        }, {});
+      }
+
+      function mockLogs() {
+        return [
+          {
+            timestamp: new Date().toISOString(),
+            tool_name: "Hilti Core Drill",
+            crew_login_id: "crew1",
+            action_type: "checked_out",
+          },
+          {
+            timestamp: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
+            tool_name: "Milwaukee Impact Driver",
+            crew_login_id: "crew2",
+            action_type: "maintenance_scheduled",
+          },
+          {
+            timestamp: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
+            tool_name: "Ridgid Pipe Cutter",
+            crew_login_id: "crew3",
+            action_type: "returned",
+          },
+        ];
+      }
+
+      function formatDate(dateLike) {
+        const date = new Date(dateLike);
+        if (Number.isNaN(date.getTime())) return "Unknown";
+        return date.toLocaleString();
+      }
+
+      function formatForInputDate(dateLike) {
+        const date = dateLike instanceof Date ? dateLike : new Date(dateLike);
+        if (Number.isNaN(date.getTime())) return "";
+        return date.toISOString().slice(0, 10);
+      }
+
+      function formatDisplayDate(value) {
+        if (!value) return "—";
+        const date = new Date(value);
+        if (!Number.isNaN(date.getTime())) {
+          return date.toLocaleDateString();
+        }
+        if (typeof value === "string" && value.trim()) {
+          return value;
+        }
+        return "—";
+      }
+
+      function formatBytes(bytes) {
+        if (!Number.isFinite(bytes)) return "";
+        if (bytes === 0) return "0 B";
+        const k = 1024;
+        const sizes = ["B", "KB", "MB", "GB", "TB"];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
+      }
+
+      function toggleInventoryLoading(isLoading) {
+        selectors.inventoryLoading().classList.toggle("hidden", !isLoading);
+      }
+
+      function toggleCrewLoading(isLoading) {
+        selectors.crewLoading()?.classList.toggle("hidden", !isLoading);
+      }
+
+      function toggleConsumablesLoading(isLoading) {
+        selectors.consumablesLoading()?.classList.toggle("hidden", !isLoading);
+      }
+
+      function toggleLogsLoading(isLoading) {
+        selectors.logsLoading().classList.toggle("hidden", !isLoading);
+      }
+
+      function toggleChartLoading(type, isLoading) {
+        const element = type === "status" ? selectors.statusChartLoading() : selectors.daysChartLoading();
+        element?.classList.toggle("hidden", !isLoading);
+      }
+
+      function toggleChartError(type, hasError) {
+        const element = type === "status" ? selectors.statusChartError() : selectors.daysChartError();
+        element?.classList.toggle("hidden", !hasError);
+      }
+
+      function toggleModal(isOpen) {
+        const modal = selectors.modal();
+        modal.classList.toggle("hidden", !isOpen);
+        document.body.classList.toggle("overflow-hidden", isOpen);
+      }
+
+      function updateInventoryTable() {
+        renderInventoryTable();
+      }
+
+      function exportInventoryCsv() {
+        const data = getFilteredInventoryTools();
+        if (!data.length) return;
+        const header = [
+          "Tool ID",
+          "Tool Name",
+          "Status",
+          "Condition",
+          "Current Holder",
+          "Date Purchased",
+          "Date Broke",
+          "Days In Use",
+        ];
+        const rows = data.map((tool) => [
+          `"${tool.tool_id}"`,
+          `"${tool.tool_name}"`,
+          `"${tool.status}"`,
+          `"${tool.condition}"`,
+          `"${tool.current_holder}"`,
+          `"${formatDisplayDate(tool.date_purchased)}"`,
+          `"${formatDisplayDate(tool.date_broke)}"`,
+          `"${tool.days_of_use}"`,
+        ]);
+        const csvContent = [header, ...rows].map((row) => row.join(",")).join("\n");
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.setAttribute("download", `inventory_${Date.now()}.csv`);
+        link.click();
+        URL.revokeObjectURL(url);
+      }
+
+      function debounce(fn, delay = 200) {
+        let timer;
+        return (...args) => {
+          clearTimeout(timer);
+          timer = setTimeout(() => fn.apply(this, args), delay);
+        };
+      }
+
+      function initializeCrewEditing() {
+        const close = () => toggleEditCrewModal(false);
+        selectors.editCrewClose().addEventListener("click", close);
+        selectors.editCrewCancel().addEventListener("click", close);
+        selectors.editCrewOverlay().addEventListener("click", close);
+
+        selectors.editCrewForm().addEventListener("submit", (event) => {
+          event.preventDefault();
+          const formData = new FormData(event.currentTarget);
+          const payload = Object.fromEntries(formData.entries());
+          payload.members = payload.members
+            ? payload.members
+                .split(/,|\n/)
+                .map((member) => member.trim())
+                .filter(Boolean)
+            : [];
+          console.info("Staged crew edit payload:", {
+            crewId: editCrewState.crewId,
+            data: payload,
+          });
+          toggleEditCrewModal(false);
+        });
+
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            toggleEditCrewModal(false);
+          }
+        });
+      }
+
+      function openEditCrewModal(crewId) {
+        const crew = findCrewByIdentifier(crewId);
+        if (!crew) {
+          console.warn("Unable to locate crew", crewId);
+          return;
+        }
+        editCrewState.crewId = crew.id;
+        selectors.editCrewTitle().textContent = `Edit ${crew.name}`;
+        selectors.editCrewNameInput().value = crew.name ?? "";
+        selectors.editCrewForemanInput().value = crew.foreman ?? "";
+        selectors.editCrewMembersInput().value = Array.isArray(crew.members) ? crew.members.join(", ") : crew.members ?? "";
+        toggleEditCrewModal(true);
+        requestAnimationFrame(() => selectors.editCrewNameInput().focus());
+      }
+
+      function toggleEditCrewModal(isOpen) {
+        const modal = selectors.editCrewModal();
+        modal.classList.toggle("hidden", !isOpen);
+        document.body.classList.toggle("overflow-hidden", isOpen || !selectors.createModal().classList.contains("hidden"));
+        if (!isOpen) {
+          selectors.editCrewForm().reset();
+          editCrewState.crewId = null;
+        }
+      }
+
+      function findCrewByIdentifier(identifier) {
+        if (!identifier) return null;
+        const crews = cache.allCrews ?? [];
+        const lowerId = String(identifier).toLowerCase();
+        return (
+          crews.find((crew) => crew.id?.toLowerCase() === lowerId) ||
+          crews.find((crew) => crew.slug?.toLowerCase() === lowerId) ||
+          crews.find((crew) => crew.name?.toLowerCase() === lowerId) ||
+          null
+        );
+      }
+    </script>
+  </body>
+</html>
+
